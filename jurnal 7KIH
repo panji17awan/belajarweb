@@ -1,0 +1,784 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { 
+  BookOpen, User, Lock, ChevronRight, CheckCircle, ShieldCheck, 
+  Camera, Info, LogOut, Sun, Moon, Calendar, Image as ImageIcon,
+  CheckSquare, XSquare, Heart, Clock, Activity, Brain, Users, Zap,
+  X, Download, FileText
+} from 'lucide-react';
+
+// --- DATA 7 KIH ---
+const KIH_ITEMS = [
+  { id: 'kih1', title: 'Bangun lebih awal', desc: 'Disiplin waktu. Membiasakan hidup teratur dan tidak malas.', icon: <Clock className="text-orange-500" /> },
+  { id: 'kih2', title: 'Beribadah tepat waktu', desc: 'Membentuk karakter religius dan tanggung jawab spiritual.', icon: <Heart className="text-rose-500" /> },
+  { id: 'kih3', title: 'Berolahraga secara teratur', desc: 'Menjaga kesehatan fisik dan kebugaran tubuh.', icon: <Activity className="text-green-500" /> },
+  { id: 'kih4', title: 'Makan makanan sehat', desc: 'Mendukung pertumbuhan dan fokus belajar.', icon: <Zap className="text-yellow-500" /> },
+  { id: 'kih5', title: 'Gemar belajar', desc: 'Punya rasa ingin tahu dan semangat belajar tinggi.', icon: <BookOpen className="text-blue-500" /> },
+  { id: 'kih6', title: 'Bermasyarakat', desc: 'Bersosialisasi dengan baik, sopan, peduli, dan bekerja sama.', icon: <Users className="text-indigo-500" /> },
+  { id: 'kih7', title: 'Tidur tepat waktu', desc: 'Menjaga kesehatan dan kesiapan belajar keesokan hari.', icon: <Moon className="text-purple-500" /> },
+];
+
+// --- UTILITY: COMPRESS IMAGE ---
+const compressImage = (file) => {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const MAX_WIDTH = 500;
+        const scaleSize = MAX_WIDTH / img.width;
+        canvas.width = MAX_WIDTH;
+        canvas.height = img.height * scaleSize;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.6));
+      };
+      img.src = event.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+};
+
+export default function JurnalKIHApp() {
+  const [user, setUser] = useState(null);
+  const [studentsData, setStudentsData] = useState([]);
+  const [currentView, setCurrentView] = useState('login'); 
+  const [darkMode, setDarkMode] = useState(false);
+
+  useEffect(() => {
+    const savedData = JSON.parse(localStorage.getItem('jurnal_7kih_data')) || [];
+    setStudentsData(savedData);
+    const savedTheme = localStorage.getItem('jurnal_theme');
+    if (savedTheme === 'dark') setDarkMode(true);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.className = darkMode ? 'dark' : '';
+    localStorage.setItem('jurnal_theme', darkMode ? 'dark' : 'light');
+  }, [darkMode]);
+
+  const toggleTheme = () => setDarkMode(!darkMode);
+
+  const saveStudentData = (studentId, newData) => {
+    const updatedUsers = studentsData.map(u => u.id === studentId ? { ...u, ...newData } : u);
+    setStudentsData(updatedUsers);
+    localStorage.setItem('jurnal_7kih_data', JSON.stringify(updatedUsers));
+    if (user && user.id === studentId) setUser({ ...user, ...newData });
+  };
+
+  const handleLogin = (role, data) => {
+    if (role === 'admin') {
+      if (data.username === 'admin' && data.password === 'grisakaknd17balun') {
+        setUser({ role: 'admin', name: 'Admin Guru' });
+        setCurrentView('admin');
+      } else {
+        alert('Username atau password admin salah!');
+      }
+    } else {
+      const studentId = `${data.kelas}-${data.presensi}`;
+      let existingStudent = studentsData.find(s => s.id === studentId);
+      
+      if (!existingStudent) {
+        existingStudent = { ...data, id: studentId, role: 'student', journals: {} };
+        const newUsers = [...studentsData, existingStudent];
+        setStudentsData(newUsers);
+        localStorage.setItem('jurnal_7kih_data', JSON.stringify(newUsers));
+      }
+      setUser(existingStudent);
+      setCurrentView('home');
+    }
+  };
+
+  const logout = () => {
+    setUser(null);
+    setCurrentView('login');
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-emerald-50 dark:from-slate-900 dark:to-slate-800 text-slate-800 dark:text-slate-100 font-sans transition-colors duration-300">
+      <nav className="sticky top-0 z-40 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md shadow-sm px-4 py-3 border-b border-emerald-100 dark:border-slate-700 flex justify-between items-center">
+        <div className="flex items-center gap-3">
+          <div className="bg-gradient-to-br from-emerald-500 to-teal-600 text-white p-2 rounded-xl shadow-md">
+            <BookOpen size={24} />
+          </div>
+          <div>
+            <h1 className="font-bold text-lg leading-tight tracking-tight text-emerald-800 dark:text-emerald-400">Jurnal 7 KIH</h1>
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">SMP Negeri 1 Kandangan</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <button onClick={toggleTheme} className="p-2 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors">
+            {darkMode ? <Sun size={20} className="text-yellow-400"/> : <Moon size={20} className="text-slate-500"/>}
+          </button>
+          {user && (
+            <button onClick={logout} className="flex items-center gap-2 bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-900/30 dark:text-red-400 px-3 py-2 rounded-xl text-sm font-bold transition-colors">
+              <LogOut size={16} /> <span className="hidden sm:inline">Keluar</span>
+            </button>
+          )}
+        </div>
+      </nav>
+
+      <main className="container mx-auto px-4 py-8 max-w-4xl">
+        {currentView === 'login' && <LoginView onLogin={handleLogin} />}
+        {currentView === 'home' && <StudentHome user={user} setView={setCurrentView} />}
+        {currentView === 'materi' && <MateriView setView={setCurrentView} />}
+        {currentView === 'jurnal' && <JurnalForm user={user} setView={setCurrentView} onSave={saveStudentData} />}
+        {currentView === 'admin' && <AdminDashboard students={studentsData} />}
+      </main>
+    </div>
+  );
+}
+
+// --- VIEWS ---
+
+function LoginView({ onLogin }) {
+  const [activeTab, setActiveTab] = useState('student');
+  const [studentData, setStudentData] = useState({ nama: '', kelas: '7A', presensi: '' });
+  const [adminData, setAdminData] = useState({ username: '', password: '' });
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (activeTab === 'student') {
+      if (!studentData.nama || !studentData.presensi) return alert("Harap isi Nama dan Nomor Presensi!");
+      onLogin('student', studentData);
+    } else {
+      if (!adminData.username || !adminData.password) return alert("Isi username & password admin!");
+      onLogin('admin', adminData);
+    }
+  };
+
+  return (
+    <div className="flex justify-center items-center min-h-[75vh] animate-fadeIn">
+      <div className="w-full max-w-md bg-white dark:bg-slate-800 rounded-3xl shadow-2xl overflow-hidden border border-slate-100 dark:border-slate-700">
+        <div className="p-8 bg-gradient-to-br from-emerald-600 to-teal-700 text-white text-center relative overflow-hidden">
+          <div className="absolute top-0 right-0 opacity-10 transform scale-150 translate-x-4 -translate-y-4">
+            <BookOpen size={120} />
+          </div>
+          <div className="relative z-10">
+            <h2 className="text-3xl font-black mb-1">Jurnal 7 KIH</h2>
+            <p className="opacity-90 font-medium">SMP Negeri 1 Kandangan</p>
+            <div className="mt-4 inline-block bg-white/20 backdrop-blur-sm px-4 py-1 rounded-full text-sm">
+              7 Kebiasaan Idaman Hati
+            </div>
+          </div>
+        </div>
+        
+        <div className="flex border-b border-slate-100 dark:border-slate-700">
+          <button onClick={() => setActiveTab('student')} className={`flex-1 py-4 font-bold flex justify-center items-center gap-2 transition-colors ${activeTab === 'student' ? 'border-b-2 border-emerald-500 text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`}>
+            <User size={18} /> Siswa
+          </button>
+          <button onClick={() => setActiveTab('admin')} className={`flex-1 py-4 font-bold flex justify-center items-center gap-2 transition-colors ${activeTab === 'admin' ? 'border-b-2 border-emerald-500 text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`}>
+            <ShieldCheck size={18} /> Guru/Admin
+          </button>
+        </div>
+
+        <div className="p-8">
+          <form onSubmit={handleSubmit} className="space-y-5">
+            {activeTab === 'student' ? (
+              <>
+                <div>
+                  <label className="block text-sm font-bold mb-2 text-slate-700 dark:text-slate-300">Nama Lengkap</label>
+                  <input type="text" required value={studentData.nama} onChange={e => setStudentData({...studentData, nama: e.target.value})} className="w-full p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-emerald-500 outline-none transition-all" placeholder="Masukkan nama kamu..." />
+                </div>
+                <div className="flex gap-4">
+                  <div className="flex-1">
+                    <label className="block text-sm font-bold mb-2 text-slate-700 dark:text-slate-300">Kelas</label>
+                    <select value={studentData.kelas} onChange={e => setStudentData({...studentData, kelas: e.target.value})} className="w-full p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-emerald-500 outline-none cursor-pointer">
+                      {['7A','7B','7C','7D','7E','7F','7G','7H'].map(k => <option key={k} value={k}>{k}</option>)}
+                    </select>
+                  </div>
+                  <div className="flex-1">
+                    <label className="block text-sm font-bold mb-2 text-slate-700 dark:text-slate-300">No. Presensi</label>
+                    <select value={studentData.presensi} onChange={e => setStudentData({...studentData, presensi: e.target.value})} required className="w-full p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-emerald-500 outline-none cursor-pointer">
+                      <option value="" disabled>Pilih No</option>
+                      {Array.from({length: 32}, (_, i) => i + 1).map(n => <option key={n} value={n}>{n}</option>)}
+                    </select>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                <div>
+                  <label className="block text-sm font-bold mb-2 text-slate-700 dark:text-slate-300">Username Admin</label>
+                  <input type="text" required value={adminData.username} onChange={e => setAdminData({...adminData, username: e.target.value})} className="w-full p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-emerald-500 outline-none transition-all" />
+                </div>
+                <div>
+                  <label className="block text-sm font-bold mb-2 text-slate-700 dark:text-slate-300">Password</label>
+                  <input type="password" required value={adminData.password} onChange={e => setAdminData({...adminData, password: e.target.value})} className="w-full p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-emerald-500 outline-none transition-all" />
+                </div>
+              </>
+            )}
+            
+            <button type="submit" className="w-full py-4 mt-2 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white rounded-xl font-bold text-lg shadow-lg shadow-emerald-500/30 transform hover:-translate-y-1 transition-all">
+              Masuk
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StudentHome({ user, setView }) {
+  const today = new Date().toISOString().split('T')[0];
+  const hasFilledToday = user.journals && user.journals[today];
+
+  return (
+    <div className="space-y-8 animate-fadeIn">
+      <div className="bg-white dark:bg-slate-800 rounded-3xl p-8 shadow-xl border border-slate-100 dark:border-slate-700 relative overflow-hidden">
+        <div className="absolute -right-10 -top-10 w-40 h-40 bg-emerald-100 dark:bg-emerald-900/30 rounded-full blur-3xl"></div>
+        <div className="relative z-10 flex flex-col md:flex-row items-center gap-6">
+          <div className="w-24 h-24 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-full flex items-center justify-center text-white text-4xl font-bold shadow-lg flex-shrink-0">
+            {user.nama.charAt(0).toUpperCase()}
+          </div>
+          <div className="text-center md:text-left">
+            <h2 className="text-3xl font-black mb-1 text-slate-800 dark:text-white">Selamat datang, {user.nama}! 👋</h2>
+            <p className="text-emerald-600 dark:text-emerald-400 font-bold mb-4">Kelas {user.kelas} • Presensi {user.presensi}</p>
+            <p className="text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
+              Aplikasi ini adalah catatan harianmu untuk membentuk karakter unggul melalui <strong>7 Kebiasaan Idaman Hati (KIH)</strong>. 
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-amber-50 dark:bg-amber-900/20 border-l-4 border-amber-500 p-6 rounded-r-2xl shadow-sm">
+        <h3 className="text-lg font-bold text-amber-800 dark:text-amber-400 flex items-center gap-2 mb-2">
+          <ShieldCheck /> Janji Kejujuran
+        </h3>
+        <p className="text-amber-900 dark:text-amber-200/80 leading-relaxed">
+          Tuhan Maha Melihat apa yang kita lakukan. Isilah jurnal ini dengan <strong>jujur dan apa adanya</strong> sesuai dengan kegiatan yang benar-benar kamu lakukan hari ini. Kejujuran adalah kunci utama dari kesuksesan karaktermu.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div 
+          onClick={() => setView('materi')}
+          className="bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-md border border-slate-100 dark:border-slate-700 cursor-pointer hover:shadow-xl hover:-translate-y-1 transition-all group"
+        >
+          <div className="w-14 h-14 bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 rounded-2xl flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+            <Brain size={28} />
+          </div>
+          <h3 className="text-xl font-bold mb-2">Pelajari Manfaat 7 KIH</h3>
+          <p className="text-slate-500 dark:text-slate-400 text-sm">Baca dan pahami pentingnya menerapkan 7 kebiasaan idaman hati dalam kehidupan sehari-hari.</p>
+        </div>
+
+        <div 
+          onClick={() => setView('jurnal')}
+          className="bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-2xl p-6 shadow-md cursor-pointer hover:shadow-xl hover:-translate-y-1 transition-all group relative overflow-hidden"
+        >
+          <div className="w-14 h-14 bg-white/20 backdrop-blur-md rounded-2xl flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+            <CheckSquare size={28} />
+          </div>
+          <h3 className="text-xl font-bold mb-2">{hasFilledToday ? 'Edit Jurnal Hari Ini' : 'Isi Jurnal Hari Ini'}</h3>
+          <p className="text-emerald-50 text-sm mb-4">Catat kegiatanmu hari ini dan minta persetujuan orang tua.</p>
+          
+          {hasFilledToday && (
+            <div className="absolute top-4 right-4 bg-white text-emerald-600 px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1 shadow-sm">
+              <CheckCircle size={14} /> Sudah Mengisi
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MateriView({ setView }) {
+  return (
+    <div className="space-y-6 animate-fadeIn pb-10">
+      <button onClick={() => setView('home')} className="flex items-center gap-2 text-slate-500 hover:text-emerald-600 font-bold mb-4 transition-colors">
+        <ChevronRight className="rotate-180" size={20} /> Kembali ke Beranda
+      </button>
+
+      <div className="text-center mb-10">
+        <h2 className="text-3xl font-black text-slate-800 dark:text-white mb-4">Materi & Manfaat 7 KIH</h2>
+        <p className="text-slate-600 dark:text-slate-400 max-w-2xl mx-auto">
+          Mengapa 7 Kebiasaan Idaman Hati ini sangat penting untuk diterapkan oleh siswa SMP Negeri 1 Kandangan? Mari kita pelajari alasannya.
+        </p>
+      </div>
+
+      <div className="space-y-4">
+        {KIH_ITEMS.map((item, index) => (
+          <div key={item.id} className="bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-sm border border-slate-100 dark:border-slate-700 flex gap-5 hover:shadow-md transition-shadow">
+            <div className="w-16 h-16 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-700 flex items-center justify-center flex-shrink-0 text-2xl shadow-inner">
+              {item.icon}
+            </div>
+            <div>
+              <div className="flex items-center gap-3 mb-1">
+                <span className="bg-slate-100 dark:bg-slate-700 text-slate-500 font-bold px-2 py-0.5 rounded text-xs">KIH {index + 1}</span>
+                <h3 className="text-xl font-bold text-slate-800 dark:text-white">{item.title}</h3>
+              </div>
+              <p className="text-emerald-600 dark:text-emerald-400 font-medium text-sm mb-2">Manfaat & Tujuan:</p>
+              <p className="text-slate-600 dark:text-slate-300 leading-relaxed text-sm">
+                {item.desc}
+              </p>
+            </div>
+          </div>
+        ))}
+      </div>
+      
+      <div className="bg-indigo-50 dark:bg-indigo-900/20 p-6 rounded-2xl border border-indigo-100 dark:border-indigo-800 mt-8 text-center">
+        <h3 className="font-bold text-indigo-800 dark:text-indigo-300 mb-2">Kesimpulan</h3>
+        <p className="text-indigo-900/80 dark:text-indigo-200/80 text-sm">
+          Dengan rutin melakukan 7 KIH setiap hari, kalian tidak hanya mencetak prestasi akademik yang baik, tetapi juga membangun karakter, moral, dan kesehatan fisik yang tangguh untuk masa depan.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function JurnalForm({ user, setView, onSave }) {
+  const today = new Date().toISOString().split('T')[0];
+  const existingData = user.journals?.[today] || null;
+  
+  // State untuk Checklist (dicentang atau tidak)
+  const [checkedItems, setCheckedItems] = useState(() => {
+    if (existingData && existingData.checkedItems) return existingData.checkedItems; // Format Baru
+    if (existingData && existingData.items) return existingData.items; // Dukungan Format Lama
+    return KIH_ITEMS.reduce((acc, item) => ({ ...acc, [item.id]: false }), {});
+  });
+
+  // State untuk Isian Text (catatan kegiatan)
+  const [activityNotes, setActivityNotes] = useState(() => {
+    if (existingData && existingData.activityNotes) return existingData.activityNotes;
+    return KIH_ITEMS.reduce((acc, item) => ({ ...acc, [item.id]: '' }), {});
+  });
+
+  const [photoBase64, setPhotoBase64] = useState(existingData?.parentPhoto || null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [pledgeChecked, setPledgeChecked] = useState(false);
+
+  const fileInputRef = useRef(null);
+
+  const handleToggle = (id) => {
+    setCheckedItems({ ...checkedItems, [id]: !checkedItems[id] });
+  };
+
+  const handleNoteChange = (id, value) => {
+    setActivityNotes({ ...activityNotes, [id]: value });
+  };
+
+  const handlePhotoCapture = async (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      try {
+        const compressed = await compressImage(file);
+        setPhotoBase64(compressed);
+      } catch (err) {
+        alert("Gagal memproses gambar. Coba gambar lain.");
+      }
+    }
+  };
+
+  const handleSave = () => {
+    // Validasi Deskripsi Kegiatan
+    for (const item of KIH_ITEMS) {
+      if (checkedItems[item.id] && !activityNotes[item.id].trim()) {
+        return alert(`PENTING: Kamu mencentang "${item.title}". Tolong jelaskan kegiatannya apa di kolom isian tersebut!`);
+      }
+    }
+
+    if (!pledgeChecked) {
+      return alert("Silakan centang Janji Kejujuran terlebih dahulu!");
+    }
+    if (!photoBase64) {
+      return alert("Wajib melampirkan foto bukti bersama orang tua/wali (Mengetahui Ortu)!");
+    }
+
+    setIsSaving(true);
+    setTimeout(() => {
+      onSave(user.id, {
+        journals: {
+          ...user.journals,
+          [today]: {
+            date: today,
+            checkedItems: checkedItems,
+            activityNotes: activityNotes,
+            items: checkedItems, // Backward compatibility
+            parentPhoto: photoBase64,
+            timestamp: new Date().toISOString()
+          }
+        }
+      });
+      setIsSaving(false);
+      alert("Jurnal hari ini berhasil disimpan!");
+      setView('home');
+    }, 800);
+  };
+
+  return (
+    <div className="space-y-6 animate-fadeIn pb-10">
+      <div className="flex justify-between items-center mb-2">
+        <button onClick={() => setView('home')} className="flex items-center gap-2 text-slate-500 hover:text-emerald-600 font-bold transition-colors">
+          <ChevronRight className="rotate-180" size={20} /> Kembali
+        </button>
+        <div className="bg-white dark:bg-slate-800 px-4 py-2 rounded-xl font-bold shadow-sm flex items-center gap-2 border border-slate-100 dark:border-slate-700">
+          <Calendar size={18} className="text-emerald-500" />
+          {new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+        </div>
+      </div>
+
+      <div className="bg-white dark:bg-slate-800 p-8 rounded-3xl shadow-lg border border-slate-100 dark:border-slate-700">
+        <div className="text-center mb-8">
+          <h2 className="text-2xl font-black text-slate-800 dark:text-white mb-2">Formulir 7 KIH</h2>
+          <p className="text-slate-500">Tandai dan ceritakan kegiatan apa yang kamu lakukan hari ini.</p>
+        </div>
+
+        {/* Checklist with Textareas */}
+        <div className="space-y-4 mb-10">
+          {KIH_ITEMS.map((item) => {
+            const isChecked = checkedItems[item.id];
+            return (
+              <div 
+                key={item.id}
+                className={`rounded-2xl border-2 transition-all duration-300 overflow-hidden ${isChecked ? 'border-emerald-500 shadow-md' : 'border-slate-200 dark:border-slate-700 hover:border-emerald-300'}`}
+              >
+                {/* Header / Toggle area */}
+                <div 
+                  onClick={() => handleToggle(item.id)}
+                  className={`flex items-center justify-between p-4 cursor-pointer transition-colors ${isChecked ? 'bg-emerald-50 dark:bg-emerald-900/20' : 'bg-slate-50 dark:bg-slate-900/50'}`}
+                >
+                  <div className="flex items-center gap-4">
+                    <div className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors ${isChecked ? 'bg-emerald-500 text-white' : 'bg-white dark:bg-slate-800 text-slate-400'}`}>
+                      {item.icon}
+                    </div>
+                    <div>
+                      <h4 className={`font-bold ${isChecked ? 'text-emerald-800 dark:text-emerald-400' : 'text-slate-700 dark:text-slate-300'}`}>{item.title}</h4>
+                    </div>
+                  </div>
+                  <div>
+                    {isChecked ? <CheckSquare size={28} className="text-emerald-500" /> : <div className="w-7 h-7 rounded border-2 border-slate-300 dark:border-slate-600"></div>}
+                  </div>
+                </div>
+
+                {/* Input Text Area (Only shown if checked) */}
+                {isChecked && (
+                  <div className="p-4 bg-white dark:bg-slate-800 border-t border-emerald-100 dark:border-emerald-900/30">
+                    <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">
+                      Kegiatan apa yang kamu lakukan? <span className="text-red-500">*</span>
+                    </label>
+                    <textarea 
+                      required
+                      placeholder={`Contoh kegiatan untuk "${item.title}"...`}
+                      rows="2"
+                      value={activityNotes[item.id]}
+                      onChange={(e) => handleNoteChange(item.id, e.target.value)}
+                      className="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-emerald-500 outline-none transition-all resize-none"
+                    ></textarea>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Validation Section */}
+        <div className="bg-slate-50 dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-700">
+          <h3 className="font-bold text-lg mb-4 flex items-center gap-2">
+            <ShieldCheck className="text-blue-500"/> Validasi Orang Tua
+          </h3>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
+            Sebagai bukti bahwa orang tua/wali mengetahui jurnal ini, silakan ambil foto bersama orang tua atau foto tanda tangan orang tua.
+          </p>
+          
+          <div className="flex flex-col items-center justify-center">
+            {photoBase64 ? (
+              <div className="relative group">
+                <img src={photoBase64} alt="Bukti Ortu" className="w-full max-w-sm rounded-xl border-4 border-white shadow-md object-cover" />
+                <button 
+                  onClick={() => setPhotoBase64(null)}
+                  className="absolute top-2 right-2 bg-red-500 text-white p-2 rounded-full shadow-lg opacity-0 group-hover:opacity-100 transition-opacity"
+                >
+                  <X size={16} />
+                </button>
+                <p className="text-center text-emerald-600 font-bold mt-3 flex items-center justify-center gap-2">
+                  <CheckCircle size={18}/> Foto Berhasil Diunggah
+                </p>
+              </div>
+            ) : (
+              <div 
+                onClick={() => fileInputRef.current.click()}
+                className="w-full max-w-sm h-40 border-2 border-dashed border-blue-300 dark:border-blue-700 bg-blue-50 dark:bg-blue-900/20 rounded-2xl flex flex-col items-center justify-center text-blue-600 dark:text-blue-400 cursor-pointer hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-colors"
+              >
+                <Camera size={40} className="mb-2" />
+                <span className="font-bold">Ambil Foto / Upload Ortu</span>
+              </div>
+            )}
+            <input 
+              type="file" 
+              accept="image/*" 
+              capture="environment" 
+              ref={fileInputRef} 
+              className="hidden" 
+              onChange={handlePhotoCapture} 
+            />
+          </div>
+        </div>
+
+        {/* Submit Action */}
+        <div className="mt-8 border-t border-slate-200 dark:border-slate-700 pt-6">
+          <label className="flex items-start gap-3 p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/50 rounded-xl cursor-pointer mb-6">
+            <input 
+              type="checkbox" 
+              checked={pledgeChecked} 
+              onChange={() => setPledgeChecked(!pledgeChecked)} 
+              className="w-5 h-5 mt-0.5 rounded text-emerald-500 focus:ring-emerald-500"
+            />
+            <span className="text-amber-900 dark:text-amber-300 text-sm font-medium leading-relaxed">
+              Saya menyatakan dengan jujur bahwa saya telah melaksanakan kegiatan yang saya tulis di atas, dan foto yang dilampirkan adalah benar.
+            </span>
+          </label>
+
+          <button 
+            onClick={handleSave}
+            disabled={isSaving}
+            className={`w-full py-4 rounded-xl font-bold text-lg text-white shadow-lg transition-all ${isSaving ? 'bg-slate-400' : 'bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 shadow-emerald-500/30 transform hover:-translate-y-1'}`}
+          >
+            {isSaving ? 'Menyimpan...' : 'Simpan Jurnal Hari Ini'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AdminDashboard({ students }) {
+  const [filterKelas, setFilterKelas] = useState('Semua');
+  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const [modalPhoto, setModalPhoto] = useState(null);
+  const [modalDetail, setModalDetail] = useState(null); // Untuk melihat catatan kegiatan
+
+  const studentList = students.filter(s => s.role === 'student');
+  const filteredStudents = filterKelas === 'Semua' 
+    ? studentList 
+    : studentList.filter(s => s.kelas === filterKelas);
+
+  const kelasOptions = ['Semua', '7A','7B','7C','7D','7E','7F','7G','7H'];
+
+  const totalStudents = filteredStudents.length;
+  const submittedCount = filteredStudents.filter(s => s.journals && s.journals[selectedDate]).length;
+  const submitPercentage = totalStudents > 0 ? Math.round((submittedCount / totalStudents) * 100) : 0;
+
+  // Fitur EXPORT / DOWNLOAD CSV
+  const handleDownloadCSV = () => {
+    let csvContent = "data:text/csv;charset=utf-8,";
+    
+    // Header CSV
+    csvContent += "Nama,Kelas,Presensi,Status,Skor KIH,Validasi Ortu,";
+    KIH_ITEMS.forEach(item => csvContent += `Catatan: ${item.title},`);
+    csvContent += "\n";
+
+    // Data CSV
+    filteredStudents.forEach(s => {
+      const journal = s.journals?.[selectedDate];
+      let status = journal ? "Selesai" : "Belum";
+      let score = 0;
+      let notes = KIH_ITEMS.map(() => "-");
+      let validasi = journal?.parentPhoto ? "Ada" : "Tidak Ada";
+
+      if (journal) {
+        const checkedItems = journal.checkedItems || journal.items || {};
+        const activityNotes = journal.activityNotes || {};
+        
+        score = Object.values(checkedItems).filter(Boolean).length;
+        
+        notes = KIH_ITEMS.map(item => {
+          if (checkedItems[item.id]) {
+            let note = activityNotes[item.id] || "Dicentang (tanpa catatan)";
+            // Hilangkan koma/newline agar tidak merusak format CSV
+            note = note.replace(/"/g, '""').replace(/\n/g, ' '); 
+            return `"${note}"`;
+          }
+          return `"-"`;
+        });
+      }
+
+      csvContent += `"${s.nama}","${s.kelas}","${s.presensi}","${status}","${score}","${validasi}",${notes.join(",")}\n`;
+    });
+
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", `Jurnal_7KIH_${filterKelas}_${selectedDate}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  return (
+    <div className="space-y-6 animate-fadeIn max-w-6xl mx-auto pb-10">
+      <div className="bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div>
+          <h2 className="text-2xl font-black text-slate-800 dark:text-white">Dashboard Guru</h2>
+          <p className="text-slate-500">Pemantauan Jurnal 7 KIH Siswa</p>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <select 
+            value={filterKelas} 
+            onChange={e => setFilterKelas(e.target.value)}
+            className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold outline-none focus:ring-2 focus:ring-emerald-500"
+          >
+            {kelasOptions.map(k => <option key={k} value={k}>Kelas: {k}</option>)}
+          </select>
+          <input 
+            type="date" 
+            value={selectedDate}
+            onChange={e => setSelectedDate(e.target.value)}
+            className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold outline-none focus:ring-2 focus:ring-emerald-500"
+          />
+          <button 
+            onClick={handleDownloadCSV}
+            className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-3 rounded-xl font-bold shadow-md shadow-emerald-500/20 transition-all transform hover:-translate-y-0.5"
+          >
+            <Download size={18} /> Download Excel/CSV
+          </button>
+        </div>
+      </div>
+
+      {/* Stats */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 flex items-center gap-4">
+          <div className="w-12 h-12 bg-blue-100 dark:bg-blue-900/30 text-blue-500 rounded-full flex items-center justify-center text-xl"><Users/></div>
+          <div><p className="text-sm text-slate-500">Total Siswa</p><p className="text-2xl font-bold">{totalStudents}</p></div>
+        </div>
+        <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 flex items-center gap-4">
+          <div className="w-12 h-12 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-500 rounded-full flex items-center justify-center text-xl"><CheckSquare/></div>
+          <div><p className="text-sm text-slate-500">Sudah Mengisi</p><p className="text-2xl font-bold">{submittedCount}</p></div>
+        </div>
+        <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 flex items-center gap-4">
+          <div className="w-12 h-12 bg-amber-100 dark:bg-amber-900/30 text-amber-500 rounded-full flex items-center justify-center text-xl"><Activity/></div>
+          <div><p className="text-sm text-slate-500">Persentase</p><p className="text-2xl font-bold">{submitPercentage}%</p></div>
+        </div>
+      </div>
+
+      {/* Table */}
+      <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700 overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-slate-50 dark:bg-slate-900/50 text-sm text-slate-500 border-b border-slate-200 dark:border-slate-700">
+                <th className="p-4 font-bold">Nama Siswa</th>
+                <th className="p-4 font-bold text-center">Kelas/No</th>
+                <th className="p-4 font-bold text-center">Status</th>
+                <th className="p-4 font-bold text-center">Skor & Catatan</th>
+                <th className="p-4 font-bold text-center">Validasi Ortu</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredStudents.length === 0 ? (
+                <tr><td colSpan="5" className="p-8 text-center text-slate-500">Tidak ada data siswa ditemukan.</td></tr>
+              ) : (
+                filteredStudents.map((s) => {
+                  const journal = s.journals?.[selectedDate];
+                  let score = 0;
+                  if (journal) {
+                    const checkedItems = journal.checkedItems || journal.items || {};
+                    score = Object.values(checkedItems).filter(Boolean).length;
+                  }
+
+                  return (
+                    <tr key={s.id} className="border-b border-slate-100 dark:border-slate-700/50 hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
+                      <td className="p-4 font-medium">{s.nama}</td>
+                      <td className="p-4 text-center">
+                        <span className="bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded text-xs font-bold">{s.kelas} - {s.presensi}</span>
+                      </td>
+                      <td className="p-4 text-center">
+                        {journal ? (
+                          <span className="inline-flex items-center gap-1 text-emerald-600 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-1 rounded text-xs font-bold">
+                            <CheckCircle size={14}/> Selesai
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-red-500 bg-red-50 dark:bg-red-900/30 px-2 py-1 rounded text-xs font-bold">
+                            <XSquare size={14}/> Belum
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-4 text-center">
+                        {journal ? (
+                          <div className="flex items-center justify-center gap-3">
+                            <span className="font-bold">{score} / 7</span>
+                            <button 
+                              onClick={() => setModalDetail({ s, journal })}
+                              className="text-xs bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 px-2 py-1.5 rounded-lg font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1 transition-colors"
+                            >
+                              <FileText size={14} /> Lihat Catatan
+                            </button>
+                          </div>
+                        ) : '-'}
+                      </td>
+                      <td className="p-4 text-center">
+                        {journal?.parentPhoto ? (
+                          <button 
+                            onClick={() => setModalPhoto(journal.parentPhoto)}
+                            className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 dark:bg-blue-900/30 dark:hover:bg-blue-900/50 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors"
+                          >
+                            <ImageIcon size={14}/> Lihat Foto
+                          </button>
+                        ) : (
+                          <span className="text-slate-400 text-xs">-</span>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Modal View Photo */}
+      {modalPhoto && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-sm animate-fadeIn" onClick={() => setModalPhoto(null)}>
+          <div className="relative max-w-2xl w-full" onClick={e => e.stopPropagation()}>
+            <button onClick={() => setModalPhoto(null)} className="absolute -top-12 right-0 text-white hover:text-emerald-400 transition-colors">
+              <X size={32} />
+            </button>
+            <img src={modalPhoto} alt="Bukti Ortu" className="w-full rounded-2xl shadow-2xl border-4 border-white/20" />
+            <p className="text-center text-white mt-4 font-bold">Bukti Validasi Mengetahui Orang Tua</p>
+          </div>
+        </div>
+      )}
+
+      {/* Modal View Detail Catatan */}
+      {modalDetail && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-sm animate-fadeIn" onClick={() => setModalDetail(null)}>
+          <div className="relative max-w-2xl w-full bg-white dark:bg-slate-800 rounded-3xl shadow-2xl overflow-hidden" onClick={e => e.stopPropagation()}>
+            <div className="p-6 border-b border-slate-100 dark:border-slate-700 flex justify-between items-center bg-emerald-50 dark:bg-slate-900">
+              <div>
+                <h3 className="font-bold text-lg text-emerald-800 dark:text-emerald-400">Detail Kegiatan</h3>
+                <p className="text-sm text-slate-500">{modalDetail.s.nama} - Kelas {modalDetail.s.kelas}</p>
+              </div>
+              <button onClick={() => setModalDetail(null)} className="p-2 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-full transition-colors">
+                <X size={20} />
+              </button>
+            </div>
+            
+            <div className="p-6 max-h-[60vh] overflow-y-auto">
+              <div className="space-y-4">
+                {KIH_ITEMS.map(item => {
+                  const isChecked = (modalDetail.journal.checkedItems || modalDetail.journal.items || {})[item.id];
+                  const note = (modalDetail.journal.activityNotes || {})[item.id] || "Tidak ada rincian kegiatan.";
+                  
+                  return (
+                    <div key={item.id} className="p-4 rounded-xl border border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50">
+                      <div className="flex items-center gap-2 mb-2">
+                        {isChecked ? <CheckCircle size={18} className="text-emerald-500" /> : <XSquare size={18} className="text-slate-400" />}
+                        <h4 className="font-bold text-slate-700 dark:text-slate-300">{item.title}</h4>
+                      </div>
+                      {isChecked && (
+                        <div className="ml-7 text-sm text-slate-600 dark:text-slate-400 p-3 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">
+                          {note}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
